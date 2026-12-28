@@ -1,7 +1,7 @@
 import AVFoundation
 import Speech
 
-@available(macOS 26, iOS 26, *)
+@available(macOS 26, *)
 final class StreamingSpeech {
   let analyzer: SpeechAnalyzer
   private let speech: SpeechTranscriber

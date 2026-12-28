@@ -18,10 +18,11 @@ struct Glass: ViewModifier {
 
 struct PanelView: View {
   @ObservedObject var model: Session
-  let settings: (Int) -> Void
+  let settings: (SettingsTab) -> Void
   let hide: () -> Void
   let resize: (CGSize) -> Void
   let move: (CGFloat, Bool) -> Void
+  @AppStorage("offlineOnly") private var offline = false
   @FocusState private var editing: Bool
   @State private var hover = false
   @State private var expanded = false
@@ -47,7 +48,7 @@ struct PanelView: View {
             Text(
               model.voice.partial.isEmpty
                 ? (model.voice.requesting
-                  ? "Starting…" : model.remote ? "Listening · iPhone" : "Listening")
+                  ? "Starting…" : "Listening")
                 : model.voice.partial
             )
             .lineLimit(2).truncationMode(.head).multilineTextAlignment(.leading)
@@ -66,33 +67,25 @@ struct PanelView: View {
       } else {
         HStack(spacing: 9) {
           Button {
-            settings(0)
+            settings(.access)
           } label: {
             Image(systemName: "slider.horizontal.3").frame(width: 23, height: 30)
           }.help("Settings").opacity(hover ? 1 : 0)
           HStack(spacing: 7) {
             Menu {
-              Button("This Mac") { model.select(remote: false) }
-              Button(model.link.isConnected ? "iPhone" : "Pair iPhone…") {
-                if model.link.isConnected { model.select(remote: true) } else { settings(1) }
-              }
+              Toggle("Work offline", isOn: $offline)
               Divider()
-              Button("Examples") { settings(2) }
-              Button("Settings…") { settings(0) }
+              Button("Examples") { settings(.examples) }
+              Button("Settings…") { settings(.access) }
               Button("Quit Vela") { NSApp.terminate(nil) }
             } label: {
-              if model.remote {
-                Image(systemName: "iphone").frame(width: 21)
-              } else {
-                ZStack { VelaMark(size: 22) }.accessibilityElement(children: .ignore)
-                  .accessibilityLabel("Choose device")
-              }
+              VelaMark(size: 22).accessibilityHidden(true)
             }.menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
-              .frame(width: 24, height: 30).help("Device and settings").accessibilityLabel(
-                "Device and settings")
+              .frame(width: 24, height: 30).help("Examples and settings").accessibilityLabel(
+                "Examples and settings")
             TextField(
               "", text: $model.draft,
-              prompt: Text(model.remote ? "Ask iPhone" : "Vela").foregroundStyle(
+              prompt: Text(offline ? "Vela · Offline" : "Vela").foregroundStyle(
                 .white.opacity(0.73))
             )
             .textFieldStyle(.plain).focused($editing).font(.system(size: 16))
@@ -207,7 +200,7 @@ struct PanelView: View {
     contentRect: .init(x: 0, y: 0, width: 395, height: 55),
     styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
   let model: Session
-  var settings: (Int) -> Void = { _ in }
+  var settings: (SettingsTab) -> Void = { _ in }
   var screen: NSScreen?
   var anchor: CGFloat = 0.5
   var startX: CGFloat?

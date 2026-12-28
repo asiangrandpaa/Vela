@@ -1,10 +1,7 @@
 import AVFoundation
+import AppKit
 import Combine
 import Speech
-
-#if os(macOS)
-  import AppKit
-#endif
 
 private final class LegacyInput {
   private let lock = NSLock()
@@ -29,7 +26,6 @@ private final class LegacyInput {
   @Published private(set) var level: Double = 0
   @Published private(set) var requesting = false
   private let engine = AVAudioEngine()
-  private var audioActive = false
   private var tapped = false
   private var cleanup: (() -> Void)?
   private var finalize: (() -> Void)?
@@ -68,22 +64,12 @@ private final class LegacyInput {
         return fail("Allow Microphone and Speech Recognition in Privacy & Security.")
       }
       let locale = VoiceSettings.locale
-      #if os(macOS)
-        let names = NSWorkspace.shared.runningApplications.filter {
-          $0.activationPolicy == .regular
-        }
-        .compactMap(\.localizedName)
-      #else
-        let names = ["flashlight", "brightness", "Apple Music", "Directions", "WhatsApp"]
-      #endif
+      let names = NSWorkspace.shared.runningApplications.filter {
+        $0.activationPolicy == .regular
+      }
+      .compactMap(\.localizedName)
       let words = VoiceSettings.vocabulary(extra: names)
       do {
-        #if os(iOS)
-          let audio = AVAudioSession.sharedInstance()
-          try audio.setCategory(.record, mode: .measurement, options: [])
-          try audio.setActive(true)
-          audioActive = true
-        #endif
         let node = engine.inputNode
         let format = node.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else {
@@ -93,7 +79,7 @@ private final class LegacyInput {
           guard let self, self.generation == id else { return }
           self.interrupted()
         }
-        if #available(macOS 26, iOS 26, *),
+        if #available(macOS 26, *),
           let stream = try? await StreamingSpeech.prepare(
             locale: locale, format: format, words: words)
         {
@@ -266,12 +252,6 @@ private final class LegacyInput {
     recognition?.cancel()
     recognition = nil
     recognizer = nil
-    #if os(iOS)
-      if audioActive {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        audioActive = false
-      }
-    #endif
     listening = false
     partial = ""
     turn = VoiceTurn()

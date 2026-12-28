@@ -8,31 +8,12 @@ import Foundation
     passed += 1
   }
   static func main() throws {
-    let pair = [NearbySession(side: .mac), NearbySession(side: .phone)]
-    let mac = pair[0]
-    let phone = pair[1]
-    guard case .reply(let left) = try mac.accept(phone.hello),
-      case .reply(let right) = try phone.accept(mac.hello),
-      case .verify(let a) = try mac.accept(right),
-      case .verify(let b) = try phone.accept(left)
-    else { fatalError("Pairing") }
-    check(a == b && a.count == 6, "Matching comparison codes")
-    check((try? mac.message("hello")) == nil, "Wait for both approvals")
-    _ = try phone.accept(mac.approve())
-    check(!mac.paired && !phone.paired, "Single approval")
-    _ = try mac.accept(phone.approve())
-    check(mac.paired && phone.paired, "Mutual approval")
-    check(try mac.accept(phone.message("Open Maps")) == .message("Open Maps"), "Phone to Mac")
-    check(
-      try phone.accept(mac.message("Point to File")) == .message("Point to File"), "Mac to phone")
-    check(try phone.accept(mac.message("🌎")) == .message("🌎"), "Unicode")
     check(
       try ActionCommand.parse("Please open Safari then new tab") == [
         .open("Safari"), .key(ActionKey.named("new tab")!),
       ], "Chaining")
     check(
       try ActionCommand.parse("type A then click B") == [.type("A then click B")], "Literal text")
-    check(try ActionCommand.parse("Mirror my iPhone") == [.open("iPhone Mirroring")], "Mirroring")
     check(try ActionCommand.parse("Show me File") == [.mouse(.label("File"), clicks: 0)], "Guide")
     check(
       try ActionCommand.parse("Double click 250, 180") == [
@@ -40,7 +21,7 @@ import Foundation
       ], "Point")
     check(try ActionCommand.parse("Scroll right") == [.scroll("right")], "Scroll")
     for raw in [
-      "unlock my phone", "press return", "type a\nb", "open file:///etc",
+      "unlock my Mac", "press return", "type a\nb", "open file:///etc",
       "open https://name:pass@example.org", "open ../../something", "press command q",
       "click A then press enter",
     ] {
@@ -52,20 +33,6 @@ import Foundation
     ]
     check(try ActionLabel.match("cafe", in: labels, allowPartial: false) == .zero, "Local labels")
     check(ActionLabel.requiresUser("Delete All"), "Manual review")
-    check(
-      PhoneAction.parse("Could you set brightness to 68 percent") == .brightness(68), "Brightness")
-    check(PhoneAction.parse("Draft a message saying Hello!") == .message("Hello!"), "Draft")
-    check(PhoneAction.parse("Turn on the flashlight") == .flashlight(true), "Torch")
-    check(
-      PhoneAction.parse("Run shortcut Study with input A+B & C")?.shortcutURL?.absoluteString
-        == "shortcuts://run-shortcut?name=Study&input=text&text=A%2BB%20%26%20C", "Encoded shortcut"
-    )
-    check(PhoneAction.parse("Open javascript:alert(1)") == nil, "Unknown scheme")
-    check(PhoneAction.parse("Battery level") == .battery, "Battery")
-    guard case .explain = PhoneAction.parse("Unlock my phone") else {
-      fatalError("Authentication guidance")
-    }
-    check(PhoneAction.parse("Define orbit") == .define("orbit"), "Definition")
     // Speech, conversational control and mixed-language regression tests.
     check(
       try ActionCommand.parse("Hey Vela, could you please open Safari and open a new tab?") == [
@@ -117,9 +84,6 @@ import Foundation
     check(SpokenCommand.control("रुक जाओ।") == "stop", "Stop in Hindi")
     check(SpokenCommand.control("Type stop") == "", "Literal stop")
     check(SpokenCommand.control("माइक बंद करो") == "mute", "Mute in Hindi")
-    check(PhoneAction.parse("बैटरी कितनी है") == .battery, "Hindi battery")
-    check(PhoneAction.parse("Torch chalu karo") == .flashlight(true), "Hinglish torch")
-    check(PhoneAction.parse("मैप्स खोलो") != nil, "Hindi maps")
     check(MacRequest("Can you show me how to open Safari?").guide, "How-to intent")
     check(!MacRequest("Show me File").guide, "Pointing intent")
     var turn = VoiceTurn()
@@ -169,6 +133,6 @@ import Foundation
     check(
       turn.decision(at: 3.78, pause: 0.85, recordedPause: 1.6) == .wait,
       "Keep unfinished chain open")
-    print("\(passed) checks passed, plus iPhone unlock guidance.")
+    print("\(passed) Mac checks passed.")
   }
 }

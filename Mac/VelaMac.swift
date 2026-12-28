@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import Network
 import SwiftUI
 
 @main @MainActor final class VelaMac: NSObject, NSApplicationDelegate {
@@ -10,6 +11,7 @@ import SwiftUI
     withExtendedLifetime(delegate) { app.run() }
   }
   let session = Session()
+  private let route = NWPathMonitor()
   lazy var host = PanelHost(session)
   var settingsWindow: NSWindow?
   var statusItem: NSStatusItem?
@@ -21,6 +23,11 @@ import SwiftUI
   var target: NSRunningApplication?
   var launched = false
   func applicationDidFinishLaunching(_ notification: Notification) {
+    // Observe the OS route without probing a website or sending traffic.
+    route.pathUpdateHandler = { [weak self] path in
+      Task { @MainActor in self?.session.actions.hasRoute = path.status == .satisfied }
+    }
+    route.start(queue: DispatchQueue(label: "Vela.route"))
     host.settings = { [weak self] in self?.showSettings($0) }
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(trackApp(_:)), name: NSWorkspace.didActivateApplicationNotification,
@@ -92,7 +99,7 @@ import SwiftUI
     {
       host.show()
     } else {
-      showSettings(0)
+      showSettings(.access)
     }
     launched = true
   }
@@ -115,7 +122,6 @@ import SwiftUI
   }
   @objc func sleep() {
     host.hide()
-    session.link.stop()
   }
   func escape(_ event: NSEvent) -> Bool {
     guard host.panel.isVisible, event.keyCode == kVK_Escape, !event.isARepeat else { return false }
@@ -141,7 +147,7 @@ import SwiftUI
     let menu = NSMenu()
     for (title, sel, key) in [
       ("Show or Hide Vela", #selector(toggle), ""), ("Settings…", #selector(settings), ","),
-      ("Pair iPhone…", #selector(pair), ""), ("Examples", #selector(examples), ""),
+      ("Examples", #selector(examples), ""),
       ("Stop", #selector(stop), ""), ("Quit Vela", #selector(quit), "q"),
     ] {
       let item = menu.addItem(withTitle: title, action: sel, keyEquivalent: key)
@@ -150,14 +156,13 @@ import SwiftUI
     return menu
   }
   @objc func toggle() {
-    if host.panel.isVisible { host.hide() } else { launch(nil) }
+    if host.panel.isVisible { host.hide() } else { launch() }
   }
-  @objc func settings() { showSettings(0) }
-  @objc func pair() { showSettings(1) }
-  @objc func examples() { showSettings(2) }
+  @objc func settings() { showSettings(.access) }
+  @objc func examples() { showSettings(.examples) }
   @objc func stop() { session.stop() }
   @objc func quit() { NSApp.terminate(nil) }
-  func showSettings(_ tab: Int) {
+  func showSettings(_ tab: SettingsTab) {
     if let current = NSWorkspace.shared.frontmostApplication,
       current.processIdentifier != ProcessInfo.processInfo.processIdentifier
     {
@@ -177,7 +182,7 @@ import SwiftUI
     window.isReleasedWhenClosed = false
     window.contentView = NSHostingView(
       rootView: VelaSettings(
-        model: session, launch: { [weak self] in self?.launch($0) },
+        model: session, launch: { [weak self] in self?.launch() },
         rebind: { [weak self] in self?.bind() }, tab: tab
       ).ignoresSafeArea())
     if settingsWindow == nil { window.center() }
@@ -185,17 +190,13 @@ import SwiftUI
     NSApp.activate(ignoringOtherApps: true)
     window.makeKeyAndOrderFront(nil)
   }
-  func launch(_ command: String?) {
+  func launch() {
     if settingsWindow?.isVisible == true {
       settingsWindow?.orderOut(nil)
       restoreTarget()
     }
     UserDefaults.standard.set(true, forKey: "finishedSetup")
     host.show()
-    if let command {
-      session.select(remote: false)
-      session.submit(command)
-    }
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {

@@ -5,11 +5,13 @@ import ScreenCaptureKit
 import Speech
 import SwiftUI
 
+enum SettingsTab: Hashable { case access, examples, settings }
+
 struct VelaSettings: View {
   @ObservedObject var model: Session
-  var launch: (String?) -> Void
+  var launch: () -> Void
   var rebind: () -> Void
-  @State var tab: Int
+  @State var tab: SettingsTab
   @State private var ax = AXIsProcessTrusted()
   @State private var capture = CGPreflightScreenCaptureAccess()
   @State private var requestedAX = false
@@ -31,32 +33,20 @@ struct VelaSettings: View {
           VelaMark(size: 75)
           Text(started ? "Vela" : "Meet Vela").font(.system(size: 28, weight: .semibold)).tracking(
             -0.8)
-          Text("Control your Mac and iPhone by voice or text.").font(.system(size: 14))
+          Text("Control your Mac by voice or text.").font(.system(size: 14))
             .foregroundStyle(.secondary)
         }.padding(.top, 10)
       }.frame(height: 145).clipped()
       Picker("", selection: $tab) {
-        Text("Access").tag(0)
-        Text("Devices").tag(1)
-        Text("Examples").tag(2)
-        Text("Settings").tag(3)
+        Text("Access").tag(SettingsTab.access)
+        Text("Examples").tag(SettingsTab.examples)
+        Text("Settings").tag(SettingsTab.settings)
       }.labelsHidden().pickerStyle(.segmented).padding(.horizontal, 26).padding(.top, 18).padding(
         .bottom, 8)
       Group {
         switch tab {
-        case 1:
-          ScrollView {
-            VStack(spacing: 20) {
-              Pairing(model: model, link: model.link)
-              Divider()
-              Text(
-                "To use a locked iPhone nearby, open Apple’s iPhone Mirroring and follow its setup prompts."
-              ).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-              Button("Open iPhone Mirroring") { launch("Mirror my iPhone") }
-            }.padding(22)
-          }
-        case 2: examples
-        case 3:
+        case .examples: examples
+        case .settings:
           Form {
             Section("Control") {
               Picker("Open Vela", selection: $shortcut) {
@@ -75,7 +65,7 @@ struct VelaSettings: View {
             }
             Preferences()
           }.formStyle(.grouped)
-        default: access
+        case .access: access
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
       Divider()
@@ -88,7 +78,7 @@ struct VelaSettings: View {
         .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
         Spacer()
         Button {
-          launch(nil)
+          launch()
         } label: {
           Text(started ? "Show Vela" : "Start typing").frame(minWidth: 102)
         }
@@ -101,7 +91,7 @@ struct VelaSettings: View {
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
     { _ in refresh() }
     .onReceive(timer) { _ in
-      if tab == 0 && NSApp.isActive { refresh() }
+      if tab == .access && NSApp.isActive { refresh() }
     }
   }
 
@@ -229,10 +219,10 @@ struct VelaSettings: View {
       VStack(alignment: .leading, spacing: 8) {
         Text("Choose a command to edit it. Use ⌘D for voice or press Esc twice to stop.")
           .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        ForEach(model.remote ? Example.phone : Example.mac) { item in
+        ForEach(Example.mac) { item in
           Button {
             model.draft = item.text
-            launch(nil)
+            launch()
           } label: {
             HStack {
               Image(systemName: item.icon).frame(width: 22).foregroundStyle(Color.persimmon)

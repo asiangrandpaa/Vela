@@ -3,6 +3,19 @@ import ApplicationServices
 
 @MainActor final class MacActions {
   var speed = 0.55
+  var offline: () -> Bool = { UserDefaults.standard.bool(forKey: "offlineOnly") }
+  var hasRoute = true
+  var openWeb: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+
+  func checkAvailability(_ steps: [ActionCommand]) throws {
+    guard offline() || !hasRoute else { return }
+    for step in steps {
+      if case .web = step {
+        throw MacActionError.message(
+          "Offline. Websites and web searches are unavailable. Try a local command.")
+      }
+    }
+  }
   #if WORKFLOW_CHECKS
     // The test executable captures generated events without touching the desktop.
     var capturedKeys: [CGEvent] = []
@@ -48,9 +61,10 @@ import ApplicationServices
     return try await screen.labels(check: { try Task.checkCancellation() }).map(\.text)
   }
 
-  func run(_ text: String, guide: Bool, local: Bool = true) async throws -> String {
+  func run(_ text: String, guide: Bool) async throws -> String {
     let steps = try ActionCommand.parse(text)
-    let previous = local ? reference : nil
+    try checkAvailability(steps)
+    let previous = reference
     forgetTarget()
     // Resolve informational requests before registering monitors or dispatching
     // any input. A request about a mouse target can only draw an overlay.
@@ -106,7 +120,8 @@ import ApplicationServices
         result = "Opened \(running.localizedName ?? app)."
         continue
       case .web(let url):
-        guard NSWorkspace.shared.open(url) else {
+        try checkAvailability([step])
+        guard openWeb(url) else {
           throw MacActionError.message("Couldn’t open the website.")
         }
         expectedApp = nil
@@ -169,7 +184,7 @@ import ApplicationServices
         if guide || clicks == 0 {
           try screen.validate()
           onGuide(point, delay)
-          if local, index == steps.count - 1, case .label(let label) = target,
+          if index == steps.count - 1, case .label(let label) = target,
             let window = screen.window
           {
             reference = Reference(
@@ -213,9 +228,6 @@ import ApplicationServices
         }
         onPoint(point)
       case .key(let key):
-        if key.mirrorOnly && screen.app.bundleIdentifier != "com.apple.ScreenContinuity" {
-          throw MacActionError.message("First open iPhone Mirroring and connect your phone.")
-        }
         try screen.validate()
         try emitKey(key) { try self.post($0) }
         result = "Pressed \(key.display)."

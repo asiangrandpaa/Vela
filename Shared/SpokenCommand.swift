@@ -91,9 +91,6 @@ enum SpokenCommand {
     case "zoom out karo", "ज़ूम आउट करो": return "zoom out"
     case "इसे क्लिक करो", "इस पर क्लिक करो", "isko click karo", "ispe click karo", "uspe click karo":
       return "click it"
-    case "flashlight on karo", "टॉर्च चालू करो", "torch chalu karo": return "flashlight on"
-    case "flashlight off karo", "टॉर्च बंद करो", "torch band karo": return "flashlight off"
-    case "battery kitni hai", "बैटरी कितनी है": return "battery level"
     default: break
     }
     for (pattern, direction) in [

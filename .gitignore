@@ -3,5 +3,15 @@ Release/
 .DS_Store
 xcuserdata/
 *.xcuserstate
-*.mobileprovision
-*.ipa
+*.provisionprofile
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+*.zip
+*.exe
+*.aiff
+*.dSYM/
+DerivedData/

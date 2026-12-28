@@ -19,45 +19,6 @@ struct ReviewView: View {
   }
 }
 
-struct Pairing: View {
-  @ObservedObject var model: Session
-  @ObservedObject var link: Nearby
-  var body: some View {
-    VStack(spacing: 15) {
-      Image(systemName: "laptopcomputer.and.iphone").font(.system(size: 38, weight: .medium))
-        .foregroundStyle(Color.ember)
-      Text(link.status).font(.headline).multilineTextAlignment(.center)
-      if let code = link.verificationCode {
-        Text(code).font(.system(size: 36, weight: .semibold, design: .rounded)).monospacedDigit()
-          .tracking(5)
-        Text("Only pair if both screens show this code.").font(.callout)
-        Button("Codes match · Pair") { link.approve() }.buttonStyle(.borderedProminent)
-        Button("Cancel") { link.reject() }
-      } else if link.isConnected {
-        Text(
-          "You can now send commands in either direction. Review requests on the receiving device. Keep Vela open on iPhone."
-        ).font(.callout)
-        #if os(macOS)
-          Toggle(
-            "Allow pointing, scrolling and window changes without review this session",
-            isOn: $model.allowNavigation)
-        #endif
-        Button("Disconnect", role: .destructive) { link.stop() }
-      } else {
-        Text(
-          "Start pairing on both devices on the same Wi-Fi network. Keep Vela open on your iPhone."
-        ).font(.callout)
-        if link.isActive {
-          ProgressView().controlSize(.small)
-          Button("Cancel") { link.stop() }
-        } else {
-          Button("Pair with \(Session.peer)") { link.start() }.buttonStyle(.borderedProminent)
-        }
-      }
-    }.multilineTextAlignment(.center).frame(maxWidth: .infinity).tint(.persimmon)
-  }
-}
-
 struct Preferences: View {
   @AppStorage("instructions") private var instructions = ""
   @AppStorage("continuous") private var continuous = VoiceSettings.continuousDefault
@@ -65,9 +26,18 @@ struct Preferences: View {
   @AppStorage("voicePause") private var pause = 0.85
   @AppStorage("voiceWords") private var words = ""
   @AppStorage("reviewSpeech") private var review = false
+  @AppStorage("offlineOnly") private var offline = false
+  @AppStorage("planner") private var engine = PlannerEngine.apple.rawValue
   @AppStorage("disableModel") private var disabled = false
   @AppStorage("useLabels") private var labels = false
   var body: some View {
+    Section("Connectivity") {
+      Toggle("Work offline", isOn: $offline)
+      Text(
+        "Block websites and web searches. Commands and speech stay local. Apps you control can still use their own connections."
+      )
+      .font(.caption).foregroundStyle(.secondary)
+    }
     Section("Voice") {
       Picker("Speech language", selection: $locale) {
         ForEach(VoiceSettings.accents, id: \.self) { id in
@@ -101,24 +71,25 @@ struct Preferences: View {
       )
       .font(.caption).foregroundStyle(.secondary)
     }
-    Section("Apple Intelligence") {
-      if Planner.available {
-        Toggle(
-          "Suggest actions for other requests",
-          isOn: Binding(get: { !disabled }, set: { disabled = !$0 }))
-        if !disabled {
-          #if os(macOS)
-            Toggle("Include front window labels", isOn: $labels)
-          #endif
-          TextField("Custom instructions", text: $instructions, axis: .vertical).lineLimit(2...4)
-          Text(
-            "The local model uses these preferences when suggesting actions. You review each suggestion."
-          ).font(.caption).foregroundStyle(.secondary)
+    Section("Local suggestions") {
+      Toggle(
+        "Suggest actions for other requests",
+        isOn: Binding(get: { !disabled }, set: { disabled = !$0 }))
+      if !disabled {
+        Picker("Planner", selection: $engine) {
+          ForEach(PlannerEngine.allCases, id: \.rawValue) { Text($0.name).tag($0.rawValue) }
         }
-      } else {
-        Text(
-          "Built-in commands are ready. Free-form suggestions need Apple Intelligence enabled on a supported device running version 26 or later."
-        ).foregroundStyle(.secondary)
+        if engine == PlannerEngine.qwen.rawValue {
+          Text(
+            "Requires a running local Ollama with qwen3:4b. Vela sends your request, preferences and recent context only to 127.0.0.1. No automatic downloads."
+          ).font(.caption)
+        } else if !Planner.available {
+          Text("Apple Intelligence is unavailable. Built-in commands still work.").font(.caption)
+        }
+        Toggle("Include front window labels", isOn: $labels)
+        TextField("Custom instructions", text: $instructions, axis: .vertical).lineLimit(2...4)
+        Text("You review every suggested action before it runs.").font(.caption).foregroundStyle(
+          .secondary)
       }
     }
   }
@@ -141,18 +112,6 @@ struct Example: Identifiable {
     Example("magnifyingglass", "Search for meteor showers"), Example("macwindow", "Center window"),
     Example("arrow.down", "Scroll down"), Example("cursorarrow.click", "Click Downloads"),
     Example("plus.square", "New tab"), Example("note.text", "Note Check the final slide"),
-    Example("iphone", "Mirror my iPhone"),
-    Example("square.grid.2x2", "iPhone home"), Example("square.stack", "iPhone app switcher"),
-    Example("magnifyingglass", "iPhone search"),
-  ]
-  static let phone = [
-    Example("map", "Directions to the airport"), Example("sun.max", "Set brightness to 60%"),
-    Example("square.stack.3d.up", "Run shortcut Morning Routine"),
-    Example("battery.75percent", "Battery level"),
-    Example("flashlight.on.fill", "Flashlight on"), Example("music.note", "Search Music for jazz"),
-    Example("text.book.closed", "Define serendipity"), Example("calendar", "Add event Lunch"),
-    Example("message", "Draft a message saying On my way"),
-    Example("envelope", "Draft an email saying Thank you"),
   ]
 }
 

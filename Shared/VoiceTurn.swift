@@ -112,11 +112,7 @@ struct VoiceTurn {
 }
 
 enum VoiceSettings {
-  #if os(macOS)
-    static let continuousDefault = true
-  #else
-    static let continuousDefault = false
-  #endif
+  static let continuousDefault = true
   static var continuous: Bool {
     UserDefaults.standard.object(forKey: "continuous") as? Bool ?? continuousDefault
   }
@@ -138,7 +134,7 @@ enum VoiceSettings {
     var seen = Set<String>()
     let common =
       (locale.region?.identifier == "IN" ? SpokenCommand.hindiHints : []) + [
-        "Vela", "iPhone Mirroring", "Shortcuts", "TextEdit", "ChatGPT", "Safari", "Finder",
+        "Vela", "Shortcuts", "TextEdit", "ChatGPT", "Safari", "Finder",
         "Google Chrome", "Notes", "App Store", "scroll down", "new tab", "address bar",
         "double click",
       ]

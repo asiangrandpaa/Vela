@@ -34,13 +34,11 @@ struct ActionKey: Equatable {
   let display: String
   let key: CGKeyCode
   let flags: CGEventFlags
-  var mirrorOnly = false
 
-  init(_ display: String, _ key: Int, _ flags: CGEventFlags = [], mirrorOnly: Bool = false) {
+  init(_ display: String, _ key: Int, _ flags: CGEventFlags = []) {
     self.display = display
     self.key = CGKeyCode(key)
     self.flags = flags
-    self.mirrorOnly = mirrorOnly
   }
 
   // Only offer specific shortcuts. Never replay an arbitrary key sequence.
@@ -80,11 +78,6 @@ struct ActionKey: Equatable {
     case "right", "right arrow", "arrow right": return Self("→", kVK_RightArrow)
     case "page down": return Self("Page Down", kVK_PageDown)
     case "page up": return Self("Page Up", kVK_PageUp)
-    case "iphone home", "iphone home screen", "go home on iphone":
-      return Self("⌘1", kVK_ANSI_1, .maskCommand, mirrorOnly: true)
-    case "iphone app switcher": return Self("⌘2", kVK_ANSI_2, .maskCommand, mirrorOnly: true)
-    case "iphone search", "iphone spotlight":
-      return Self("⌘3", kVK_ANSI_3, .maskCommand, mirrorOnly: true)
     default: return nil
     }
   }
@@ -211,13 +204,7 @@ enum ActionCommand: Equatable {
       options: .regularExpression) != nil
     {
       throw MacActionError.message(
-        "Use your device to authenticate. Vela can open iPhone Mirroring after setup.")
-    }
-    if [
-      "mirror iphone", "mirror my iphone", "show my iphone", "connect my iphone",
-      "iphone mirroring",
-    ].contains(name) {
-      return .open("iPhone Mirroring")
+        "Authenticate on your Mac yourself.")
     }
     if let key = ActionKey.named(tail(#"(?:press|hit) +"#) ?? name) { return .key(key) }
     if name.hasPrefix("press ") || name.hasPrefix("hit ") {
@@ -238,9 +225,6 @@ enum ActionCommand: Equatable {
     if var destination = tail(#"(?:open|launch|switch to|go to|visit) +"#) {
       destination = destination.replacingOccurrences(
         of: #"(?i) +dot +(?=[a-z]{2,12}$)"#, with: ".", options: .regularExpression)
-      if ["iphone", "my iphone", "iphone mirroring"].contains(destination.lowercased()) {
-        return .open("iPhone Mirroring")
-      }
       if destination.contains(".") && !destination.lowercased().hasSuffix(".app")
         || destination.contains("://")
       {
