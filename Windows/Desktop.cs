@@ -12,6 +12,7 @@ using System.Windows.Forms;
 
 namespace Vela {
     static class Native {
+        internal static readonly int OwnId = Process.GetCurrentProcess().Id;
         [DllImport("user32.dll")] internal static extern bool SetProcessDPIAware();
         [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr handle);
@@ -54,11 +55,15 @@ namespace Vela {
         internal Func<bool> Offline;
         internal IntPtr Target;
         internal int Delay = 360;
+#if WORKFLOW_CHECKS
+        internal void Forget() {}
+#else
         IntPtr pointedWindow;
         string pointedLabel;
         Point pointedAt;
         DateTime pointedUntil;
         internal void Forget() { pointedLabel = null; }
+#endif
 
         static readonly Dictionary<string,string> Apps = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) {
             {"Notepad","notepad.exe"}, {"Calculator","calc.exe"}, {"Paint","mspaint.exe"},
@@ -88,8 +93,12 @@ namespace Vela {
             if (window == IntPtr.Zero || Native.GetForegroundWindow() != window)
                 throw new InvalidOperationException("The front window changed. Stopped.");
             int id = Native.ProcessId(window);
-            if (id <= 0 || id == Process.GetCurrentProcess().Id || Protected.IsMatch(Process.GetProcessById(id).ProcessName))
+            if (id <= 0 || id == Native.OwnId)
                 throw new InvalidOperationException("Use your mouse and keyboard for this window.");
+            using (var process = Process.GetProcessById(id)) {
+                if (Protected.IsMatch(process.ProcessName))
+                    throw new InvalidOperationException("Use your mouse and keyboard for this window.");
+            }
             var focus = AutomationElement.FocusedElement;
             if (focus == null || focus.Current.IsPassword || focus.Current.ProcessId != id)
                 throw new InvalidOperationException("Focus a non-private control in the target window.");
@@ -165,7 +174,7 @@ namespace Vela {
                     return "Opened "+new Uri(step.Value).Host+".";
                 }
                 if (index==0 && window!=IntPtr.Zero && Native.GetForegroundWindow()!=window) {
-                    if (Native.ProcessId(Native.GetForegroundWindow()) != Process.GetCurrentProcess().Id)
+                    if (Native.ProcessId(Native.GetForegroundWindow()) != Native.OwnId)
                         throw new InvalidOperationException("Focus the target window first.");
                     Native.SetForegroundWindow(window);
                     await Task.Delay(130,cancel);

@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Net.NetworkInformation;
@@ -105,6 +104,7 @@ namespace Vela {
         }
         internal Panel() {
             Text="Vela";
+            Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             FormBorderStyle=FormBorderStyle.FixedToolWindow;
             StartPosition=FormStartPosition.Manual;
             TopMost=true;
@@ -174,7 +174,7 @@ namespace Vela {
             clock.Interval=65;
             clock.Tick+=delegate {
                 var front=Native.GetForegroundWindow();
-                if (pending==null && proposed==null && front!=IntPtr.Zero && Native.ProcessId(front)!=Process.GetCurrentProcess().Id) desktop.Target=front;
+                if (pending==null && proposed==null && front!=IntPtr.Zero && Native.ProcessId(front)!=Native.OwnId) desktop.Target=front;
                 if (proposed!=null && DateTime.UtcNow>expires) Cancel("Suggestion expired.",true);
                 bool down=(Native.GetAsyncKeyState(27)&0x8000)!=0;
                 if (Visible && down && !escapeDown) {

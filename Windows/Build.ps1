@@ -18,7 +18,31 @@ foreach ($name in 'mscorlib','System','System.Core','System.Xml','System.Configu
 $sources = @('Commands.cs','Planner.cs','Desktop.cs','Panel.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 $app = Join-Path $destination 'Vela.exe'
 $checks = Join-Path $destination 'Checks.exe'
-& $compiler @common /target:winexe /main:Vela.Panel "/out:$app" @sources
+# Package the existing project artwork directly as PNG entries in an ICO file.
+$icon = Join-Path $destination 'Vela.ico'
+$sizes = @(16,32,128,256)
+$writer = [IO.BinaryWriter]::new([IO.File]::Create($icon))
+try {
+    $writer.Write([uint16]0)
+    $writer.Write([uint16]1)
+    $writer.Write([uint16]$sizes.Count)
+    $offset = 6 + 16 * $sizes.Count
+    $images = @{}
+    foreach ($size in $sizes) {
+        $source = "$PSScriptRoot\..\Mac\Assets.xcassets\AppIcon.appiconset\Vela-$size-1.png"
+        $images[$size] = [IO.File]::ReadAllBytes($source)
+        $writer.Write([byte]($size % 256))
+        $writer.Write([byte]($size % 256))
+        $writer.Write([uint16]0)
+        $writer.Write([uint16]1)
+        $writer.Write([uint16]32)
+        $writer.Write([uint32]$images[$size].Length)
+        $writer.Write([uint32]$offset)
+        $offset += $images[$size].Length
+    }
+    foreach ($size in $sizes) { $writer.Write([byte[]]$images[$size]) }
+} finally { $writer.Dispose() }
+& $compiler @common "/win32icon:$icon" /target:winexe /main:Vela.Panel "/out:$app" @sources
 if ($LASTEXITCODE -ne 0) { throw 'Application compilation failed' }
 & $compiler @common /target:exe /main:Vela.Checks /define:WORKFLOW_CHECKS "/out:$checks" @sources "$PSScriptRoot\Checks.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed' }
