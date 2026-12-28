@@ -6,8 +6,8 @@ $compiler = Join-Path $framework 'csc.exe'
 $reference = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8'
 if (!(Test-Path $compiler)) { throw 'The x64 .NET Framework C# compiler is required.' }
 $destination = (New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
-$common = @('/nologo','/codepage:65001','/platform:x64','/optimize+','/debug-','/langversion:5')
-foreach ($name in 'System','System.Core','System.Windows.Forms','System.Drawing','System.Web.Extensions','System.Speech','WindowsBase','UIAutomationClient','UIAutomationTypes') {
+$common = @('/noconfig','/nostdlib+','/nologo','/codepage:65001','/platform:x64','/optimize+','/debug-','/langversion:5')
+foreach ($name in 'mscorlib','System','System.Core','System.Xml','System.Configuration','System.Web','System.Windows.Forms','System.Drawing','System.Web.Extensions','System.Speech','WindowsBase','UIAutomationClient','UIAutomationTypes') {
     $assembly = @($reference, $framework, "$framework\WPF") | ForEach-Object { Join-Path $_ "$name.dll" } | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (!$assembly) {
         $assembly = Get-ChildItem "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\$name" -Filter "$name.dll" -Recurse | Select-Object -ExpandProperty FullName -First 1
