@@ -1,0 +1,7 @@
+Build/
+Release/
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.mobileprovision
+*.ipa
